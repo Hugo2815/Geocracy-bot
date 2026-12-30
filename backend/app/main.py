@@ -1,8 +1,8 @@
-import asyncio, hmac, time
+import asyncio, hashlib, hmac, json, time
 from collections import deque
 from pathlib import Path
 from typing import Literal
-from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from . import adapters
@@ -101,6 +101,37 @@ def decide(rid: int, d: Decision, role: str = Depends(admin)):
             raise HTTPException(409, "Transition refusée : tests réussis requis ou décision déjà prise")
         audit(con, role, f"correctif #{rid} {status}")
     return {"status": status}
+
+# --- Territoires : même protocole signé que sync_dashboard.py du bot ---
+@app.post("/api/sync/territoires")
+async def sync(request: Request):
+    secret, ts = env("SYNC_SECRET"), request.headers.get("x-time", "")
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > 5_000_000:
+            raise HTTPException(413, "Envoi trop volumineux")
+    expected = hmac.new(secret.encode(), ts.encode() + b"." + body, hashlib.sha256).hexdigest()
+    try:
+        fresh = abs(time.time() - float(ts)) < 300
+    except ValueError:
+        fresh = False
+    if not secret or not fresh or not hmac.compare_digest(request.headers.get("x-sig", "").encode(), expected.encode()):
+        raise HTTPException(401, "Signature refusée")
+    try:
+        rows = json.loads(body)["rows"]
+        assert isinstance(rows, list) and all(isinstance(r, dict) for r in rows)
+    except (ValueError, KeyError, TypeError, AssertionError):
+        raise HTTPException(422, "Format invalide")
+    with db() as con:
+        con.execute("INSERT OR REPLACE INTO snapshot VALUES(1,?,?)", (json.dumps(rows), time.time()))
+    return {"received": len(rows)}
+
+@app.get("/api/territoires", dependencies=[Depends(viewer)])
+def territoires():
+    with db() as con:
+        row = con.execute("SELECT rows, updated FROM snapshot WHERE id=1").fetchone()
+    return {"rows": json.loads(row["rows"]), "updated": row["updated"]} if row else {"rows": [], "updated": None}
 
 # --- Pont avec le bot (le bot appelle le site, jamais l'inverse) ---
 B = [Depends(bridge)]

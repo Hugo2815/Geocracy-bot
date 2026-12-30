@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import Territoires from "./Territoires";
 
 type Row = Record<string, any>;
 const pages = ["Vue générale", "Missions", "Réparations", "Journal", "territoires", "joueurs", "alliances", "troupes"];
@@ -27,7 +28,7 @@ function App() {
   const load = useCallback(() => {
     if (!token) return;
     api("overview", token).then(setO).catch(fail);
-    if (isData) api(`data/${page}?search=${encodeURIComponent(search)}`, token).then(setData).catch(fail);
+    if (isData && page !== "territoires") api(`data/${page}?search=${encodeURIComponent(search)}`, token).then(setData).catch(fail);
   }, [token, page, search, isData]);
 
   useEffect(() => { load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, [load]);
@@ -65,7 +66,8 @@ function App() {
         {isAdmin && r.status === "tested" && <button onClick={() => window.confirm("Approuver ce correctif ?") && act(`repairs/${r.id}/decision`, "POST", { approve: true })}>Approuver</button>}
         {isAdmin && ["proposed", "tested", "failed"].includes(r.status) && <button onClick={() => act(`repairs/${r.id}/decision`, "POST", { approve: false })}>Refuser</button>}</div>)}
       {page === "Journal" && o.events.map((e: Row) => <div className="card" key={e.id}><span className={e.level === "info" ? "" : "error"}>{e.level}</span> · {e.source} · {e.message}</div>)}
-      {isData && <><input placeholder="Rechercher" value={search} onChange={e => setSearch(e.target.value)} />
+      {page === "territoires" && <Territoires token={token} />}
+      {isData && page !== "territoires" && <><input placeholder="Rechercher" value={search} onChange={e => setSearch(e.target.value)} />
         {data.configured === false ? <div className="card">{data.error || "Source non configurée (voir README)."}</div> :
           <div className="card"><table><thead><tr>{data.columns.map((c: string) => <th key={c}>{c}</th>)}</tr></thead>
             <tbody>{data.rows.map((r: Row, i: number) => <tr key={i}>{data.columns.map((c: string) => <td key={c}>{String(r[c] ?? "")}</td>)}</tr>)}</tbody></table></div>}</>}

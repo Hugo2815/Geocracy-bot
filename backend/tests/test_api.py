@@ -37,3 +37,13 @@ def test_adapter(c, tmp_path, monkeypatch):
     assert adapters.rows("joueurs", "DEM")["rows"] == [{"nom": "DEMO"}]
     with adapters.readonly(p) as ro, pytest.raises(sqlite3.OperationalError):
         ro.execute("DELETE FROM demo")
+
+def test_sync(c, monkeypatch):
+    import hashlib, hmac, time
+    monkeypatch.setenv("SYNC_SECRET", "k" * 40)
+    body, ts = b'{"rows":[{"ville":"DEMO","obsolete":0}],"applied":[]}', str(time.time())
+    sig = hmac.new(b"k" * 40, ts.encode() + b"." + body, hashlib.sha256).hexdigest()
+    bad = {"X-Time": ts, "X-Sig": "0"}
+    assert c.post("/api/sync/territoires", content=body, headers=bad).status_code == 401
+    assert c.post("/api/sync/territoires", content=body, headers={"X-Time": ts, "X-Sig": sig}).status_code == 200
+    assert c.get("/api/territoires", headers=auth(c, "test-viewer")).json()["rows"][0]["ville"] == "DEMO"

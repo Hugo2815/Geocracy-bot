@@ -1,7 +1,6 @@
 import os
 import sys
 from pathlib import Path
-from fastapi.responses import HTMLResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 import uvicorn
@@ -79,13 +78,9 @@ class StyleInjectionMiddleware(BaseHTTPMiddleware):
 base_app.add_middleware(StyleInjectionMiddleware)
 
 
-@base_app.get("/_ui-check", response_class=HTMLResponse)
-async def ui_check() -> str:
-    return "<h1>Geocracy UI OK</h1><p>Middleware actif sur le port 3000.</p>"
-
-
 def main() -> None:
-    port = int(os.getenv("PORT", "3000"))
+    port = int(os.getenv("SERVER_PORT") or os.getenv("PORT") or "3000")
+    os.chdir(ROOT_DIR)
     uvicorn.run(base_app, host="0.0.0.0", port=port)
 
 

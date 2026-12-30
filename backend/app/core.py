@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS repairs(id INTEGER PRIMARY KEY, title TEXT, diff TEXT
  status TEXT DEFAULT 'proposed', decided_by TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, source TEXT, level TEXT, message TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS agents(name TEXT PRIMARY KEY, state TEXT, detail TEXT, updated REAL);
+CREATE TABLE IF NOT EXISTS snapshot(id INTEGER PRIMARY KEY CHECK(id=1), rows TEXT, updated REAL);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, actor TEXT, action TEXT, created REAL);
 """
 
