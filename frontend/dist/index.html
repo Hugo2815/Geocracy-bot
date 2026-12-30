@@ -1,3 +1,121 @@
-<!doctype html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Geocracy · Centre de contrôle</title>  <script type="module" crossorigin src="/assets/index-_-G3dzZ3.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-CVt3uLeR.css">
-</head><body><div id="root"></div></body></html>
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Geocracy, centre de contrôle</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#14201f;--panel:#1b2b29;--line:#2f4542;--text:#e9e4d4;--muted:#9fb0a8;--gold:#d9b25f;--red:#e2745f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Barlow,system-ui,sans-serif}
+h1,h2,.brand,.num{font-family:'Barlow Condensed',system-ui,sans-serif;line-height:1.1}
+button,input,select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:9px 12px}
+button{cursor:pointer}button:hover,button.on{border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+nav{border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:4px}
+.brand{font-size:30px;color:var(--gold);margin:0 8px 18px}
+nav button{border:0;border-left:3px solid transparent;border-radius:0;background:none;text-align:left}
+nav button.on{border-left-color:var(--gold);background:var(--panel)}
+main{padding:28px clamp(16px,4vw,48px);min-width:0}
+h2{font-size:38px;margin:0 0 18px}
+.stats{display:flex;flex-wrap:wrap;gap:36px;padding:0 0 20px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.num{font-size:44px;font-weight:700;display:block}.muted{color:var(--muted)}
+.share{display:flex;height:22px;margin:0 0 10px;gap:2px}.share i{display:block;min-width:2px}
+.legend,.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.dot{display:inline-block;width:10px;height:10px;margin-right:7px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}
+th{text-align:left;color:var(--muted);font-weight:500}th,td{padding:9px 12px;border-bottom:1px solid var(--line)}tbody tr:hover{background:var(--panel)}
+.item{border-left:3px solid var(--line);background:var(--panel);padding:12px 16px;margin-bottom:8px}.item.bad{border-color:var(--red)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#error{color:var(--red)}
+.login{max-width:340px;margin:18vh auto;padding:0 16px;display:flex;flex-direction:column;gap:12px}
+@media(max-width:760px){.shell{display:block}nav{flex-direction:row;overflow-x:auto;border:0;border-bottom:1px solid var(--line);padding:8px}.brand{display:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const pages=['Vue générale','Territoires','Joueurs','Alliances','Missions','Réparations','Journal'];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store={get(k){try{return sessionStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+let token=store.get('token'),role=store.get('role'),page=pages[0],over={agents:[],missions:[],repairs:[],events:[]},land={rows:[],updated:null};
+const f={q:'',alliance:'',dept:''};
+const colors=['#d9b25f','#6fa8a0','#d8795f','#8fae5d','#8c9fd0','#c58bb4','#d6d0bc','#b98a62'];
+
+async function api(path,method='GET',body){
+  const headers={'Content-Type':'application/json'};
+  if(token)headers.Authorization='Bearer '+token;
+  const r=await fetch('/api/'+path,{method,headers,body:body?JSON.stringify(body):undefined});
+  const text=await r.text();
+  let d;
+  try{d=JSON.parse(text)}catch(e){throw new Error('Le serveur a répondu une erreur '+r.status+' sur /api/'+path)}
+  if(r.status===401&&path!=='login'){logout();throw new Error('Session expirée, reconnectez-vous')}
+  if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:'Saisie invalide');
+  return d;
+}
+const show=m=>{const e=$('#error');if(e)e.textContent=m};
+function logout(){token='';store.set('token','');login()}
+function login(){
+  $('#app').innerHTML='<form class="login"><div class="brand">Geocracy</div><label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="current-password" required><button>Se connecter</button><div id="error"></div></form>';
+  $('form').onsubmit=async e=>{e.preventDefault();try{const d=await api('login','POST',{password:$('#pw').value});token=d.token;role=d.role;store.set('token',token);store.set('role',role);start()}catch(x){show(x.message)}};
+}
+function start(){
+  $('#app').innerHTML='<div class="shell"><nav><div class="brand">Geocracy</div>'+pages.map(p=>'<button data-page="'+p+'">'+p+'</button>').join('')+'<button data-out>Se déconnecter</button></nav><main><h2></h2><p id="error"></p><div id="view"></div></main></div>';
+  render();load();
+}
+async function load(){
+  if(!token)return;
+  const errors=[];
+  await Promise.all([api('overview').then(d=>over=d).catch(e=>errors.push(e.message)),api('territoires').then(d=>land=d).catch(e=>errors.push(e.message))]);
+  if(!token)return;
+  show(errors.join(' | '));
+  if(!['INPUT','SELECT'].includes(document.activeElement.tagName))render();
+}
+const active=()=>land.rows.filter(t=>!Number(t.obsolete));
+const ally=t=>String(t.alliance||'').trim()||'Sans alliance';
+function group(rows,key){const m=new Map();rows.forEach(t=>{const k=key(t);if(k){if(!m.has(k))m.set(k,[]);m.get(k).push(t)}});return [...m].sort((a,b)=>b[1].length-a[1].length)}
+const color=name=>{const i=group(active(),ally).filter(g=>g[0]!=='Sans alliance').findIndex(g=>g[0]===name);return i<0?'#5b6f6b':colors[i%colors.length]};
+const table=(head,rows)=>'<div class="scroll"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const tag=a=>'<span class="dot" style="background:'+color(a)+'"></span>'+esc(a);
+const stats=list=>'<div class="stats">'+list.map(s=>'<div><span class="num">'+s[0]+'</span><span class="muted">'+s[1]+'</span></div>').join('')+'</div>';
+const share=()=>{const g=group(active(),ally);return '<div class="share">'+g.map(x=>'<i title="'+esc(x[0])+' : '+x[1].length+'" style="flex:'+x[1].length+';background:'+color(x[0])+'"></i>').join('')+'</div><div class="legend">'+g.slice(0,10).map(x=>'<button data-ally="'+esc(x[0])+'">'+tag(x[0])+' '+x[1].length+'</button>').join('')+'</div>'};
+const empty='<div class="item">Aucun territoire reçu pour le moment. Le bot n’est pas encore relié à ce site.</div>';
+function filtered(){return active().filter(t=>[t.ville,t.joueur,t.alliance,t.dept].join(' ').toLowerCase().includes(f.q.toLowerCase())&&(!f.alliance||ally(t)===f.alliance)&&(!f.dept||String(t.dept)===f.dept))}
+function results(){const r=filtered();return '<p class="muted">'+r.length+' résultat(s), 500 affichés au maximum</p>'+table(['Ville','Département','Joueur','Alliance','Statut'],r.slice(0,500).map(t=>[esc(t.ville),esc(t.dept),esc(t.joueur),tag(ally(t)),esc(t.statut)]))}
+function select(key,label,values){return '<select data-filter="'+key+'" aria-label="'+label+'"><option value="">'+label+'</option>'+values.sort().map(v=>'<option'+(f[key]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>'}
+function view(){
+  const a=active(),players=group(a,t=>t.joueur),admin=role==='admin';
+  const totals=stats([[a.length,'territoires'],[players.length,'joueurs'],[group(a,t=>t.alliance).length,'alliances'],[over.agents.length,'agents']]);
+  if(page==='Vue générale')return totals+(a.length?share():empty)+over.agents.map(x=>'<div class="item'+(x.state==='error'?' bad':'')+'"><b>'+esc(x.name)+'</b> : '+esc(x.state)+'<br>'+esc(x.detail)+'</div>').join('');
+  if(page==='Territoires')return a.length?share()+'<div class="bar"><input data-filter="q" placeholder="Ville, joueur, alliance" aria-label="Rechercher" value="'+esc(f.q)+'">'+select('alliance','Toutes les alliances',group(a,ally).map(g=>g[0]))+select('dept','Tous les départements',group(a,t=>String(t.dept||'')).map(g=>g[0]))+'</div><div id="results">'+results()+'</div>':empty;
+  if(page==='Joueurs')return players.length?table(['Joueur','Alliance','Territoires'],players.map(g=>[esc(g[0]),tag(ally(g[1][0])),g[1].length])):empty;
+  if(page==='Alliances')return a.length?share()+table(['Alliance','Territoires','Joueurs'],group(a,ally).map(g=>[tag(g[0]),g[1].length,group(g[1],t=>t.joueur).length])):empty;
+  if(page==='Missions')return (admin?'<form class="bar" id="mission"><input id="agent" placeholder="Agent" required maxlength="60"><input id="title" placeholder="Mission" required minlength="3" maxlength="200"><button>Créer la mission</button></form>':'')+(over.missions.map(m=>'<div class="item"><b>'+esc(m.title)+'</b><br><span class="muted">'+esc(m.agent)+', '+esc(m.status)+'</span><p>'+esc(m.result)+'</p>'+(admin?[['pending','Relancer'],['suspended','Suspendre'],['cancelled','Annuler']].map(s=>'<button data-mission="'+m.id+'" data-status="'+s[0]+'">'+s[1]+'</button> ').join(''):'')+'</div>').join('')||'<div class="item">Aucune mission.</div>');
+  if(page==='Réparations')return over.repairs.map(r=>'<div class="item"><b>'+esc(r.title)+'</b> : '+esc(r.status)+'<pre>'+esc(r.diff)+'</pre><pre>'+esc(r.tests)+'</pre>'+(admin&&r.status==='tested'?'<button data-repair="'+r.id+'" data-ok="1">Approuver</button> ':'')+(admin&&['proposed','tested','failed'].includes(r.status)?'<button data-repair="'+r.id+'">Refuser</button>':'')+'</div>').join('')||'<div class="item">Aucun correctif proposé.</div>';
+  return over.events.map(e=>'<div class="item'+(['error','critical'].includes(e.level)?' bad':'')+'">'+esc(e.source)+' : '+esc(e.message)+'</div>').join('')||'<div class="item">Aucun événement reçu.</div>';
+}
+function render(){
+  if(!$('#view'))return;
+  $('h2').textContent=page;
+  document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('on',b.dataset.page===page));
+  $('#view').innerHTML=view();
+}
+const act=(path,method,body)=>api(path,method,body).then(()=>{document.activeElement.blur();return load()}).catch(e=>show(e.message));
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.page){page=d.page;render()}
+  else if('out' in d)logout();
+  else if('ally' in d){f.alliance=d.ally;page='Territoires';render()}
+  else if(d.mission)act('missions/'+d.mission,'PATCH',{status:d.status});
+  else if(d.repair&&confirm('Confirmer votre décision ?'))act('repairs/'+d.repair+'/decision','POST',{approve:!!d.ok});
+});
+document.addEventListener('input',e=>{const k=e.target.dataset.filter;if(k){f[k]=e.target.value;$('#results').innerHTML=results()}});
+document.addEventListener('submit',e=>{if(e.target.id==='mission'){e.preventDefault();act('missions','POST',{agent:$('#agent').value,title:$('#title').value})}});
+setInterval(load,30000);
+token?start():login();
+</script>
+</body>
+</html>

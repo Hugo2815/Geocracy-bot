@@ -1,88 +1,46 @@
+"""Point d'entrée ACLClouds : python app.py"""
 import os
+import sqlite3
 import sys
+import tempfile
 from pathlib import Path
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import Response
-import uvicorn
 
-ROOT_DIR = Path(__file__).resolve().parent
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
-
-from backend.app.main import app as base_app  # noqa: E402
-
-CUSTOM_STYLE = """
-<style id="geocracy-ui-polish">
-  :root {
-    --bg: #0b1020;
-    --panel: rgba(17, 24, 39, 0.82);
-    --border: rgba(148, 163, 184, 0.18);
-    --text: #e5e7eb;
-    --accent: #38bdf8;
-  }
-  html, body {
-    background: radial-gradient(circle at top left, #172554 0%, var(--bg) 55%) !important;
-    color: var(--text) !important;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif !important;
-  }
-  table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    overflow: hidden;
-    background: var(--panel) !important;
-    border-radius: 14px !important;
-  }
-  th {
-    background: rgba(30, 41, 59, 0.9) !important;
-    color: #f8fafc !important;
-    font-size: 0.75rem;
-    letter-spacing: 0.06em;
-  }
-  td, th {
-    padding: 12px 14px !important;
-    border-bottom: 1px solid var(--border) !important;
-  }
-  button, .btn, [role="button"] {
-    border-radius: 10px !important;
-  }
-</style>
-"""
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+os.chdir(ROOT)
 
 
-class StyleInjectionMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request, call_next):
-        response = await call_next(request)
-        content_type = response.headers.get("content-type", "")
-        if "text/html" not in content_type:
-            return response
-
-        body = b"".join([chunk async for chunk in response.body_iterator])
-        html = body.decode("utf-8", errors="ignore")
-
-        if "</head>" in html and "geocracy-ui-polish" not in html:
-            html = html.replace("</head>", f"{CUSTOM_STYLE}\n</head>", 1)
-        elif "geocracy-ui-polish" not in html:
-            html = f"{CUSTOM_STYLE}\n{html}"
-
-        headers = dict(response.headers)
-        headers.pop("content-length", None)
-        return Response(
-            content=html.encode("utf-8"),
-            status_code=response.status_code,
-            headers=headers,
-            media_type="text/html",
-        )
+def writable(path):
+    try:
+        con = sqlite3.connect(path, timeout=5)
+        try:
+            con.execute("CREATE TABLE IF NOT EXISTS _probe(x)")
+            con.execute("DROP TABLE _probe")
+            con.commit()
+        finally:
+            con.close()
+        return True
+    except sqlite3.Error as error:
+        print(f"Base inutilisable ({path}) : {error}", flush=True)
+        return False
 
 
-base_app.add_middleware(StyleInjectionMiddleware)
+if not writable(os.getenv("DASHBOARD_DB") or "dashboard.db"):
+    os.environ["DASHBOARD_DB"] = str(Path(tempfile.gettempdir()) / "geocracy.db")
+    print("ATTENTION : base temporaire, effacée à chaque redéploiement.", flush=True)
+
+from fastapi.responses import JSONResponse
+
+from backend.app.main import app
 
 
-def main() -> None:
-    port = int(os.getenv("SERVER_PORT") or os.getenv("PORT") or "3000")
-    os.chdir(ROOT_DIR)
-    uvicorn.run(base_app, host="0.0.0.0", port=port)
+@app.exception_handler(Exception)
+async def erreur(request, exc):
+    return JSONResponse({"detail": f"Erreur serveur ({type(exc).__name__}), voir les logs ACLClouds"}, status_code=500)
 
 
 if __name__ == "__main__":
-    main()
+    import uvicorn
+
+    port = int(os.getenv("SERVER_PORT") or os.getenv("PORT") or "3000")
+    uvicorn.run(app, host="0.0.0.0", port=port)
