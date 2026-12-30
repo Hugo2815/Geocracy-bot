@@ -29,7 +29,7 @@ if not writable(os.getenv("DASHBOARD_DB") or "dashboard.db"):
     os.environ["DASHBOARD_DB"] = str(Path(tempfile.gettempdir()) / "geocracy.db")
     print("ATTENTION : base temporaire, effacée à chaque redéploiement.", flush=True)
 
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from backend.app.main import app
 
@@ -37,6 +37,16 @@ from backend.app.main import app
 @app.exception_handler(Exception)
 async def erreur(request, exc):
     return JSONResponse({"detail": f"Erreur serveur ({type(exc).__name__}), voir les logs ACLClouds"}, status_code=500)
+
+
+def accueil():
+    html = (ROOT / "frontend" / "dist" / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(html.replace("</body>", '<script src="/carte.js"></script>\n</body>'))
+
+
+# La page d'accueil doit passer avant les fichiers statiques montés sur "/".
+app.add_api_route("/", accueil, include_in_schema=False)
+app.router.routes.insert(0, app.router.routes.pop())
 
 
 if __name__ == "__main__":
