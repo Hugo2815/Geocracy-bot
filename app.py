@@ -19,19 +19,12 @@ CUSTOM_STYLE = """
     --panel: rgba(17, 24, 39, 0.82);
     --border: rgba(148, 163, 184, 0.18);
     --text: #e5e7eb;
-    --muted: #94a3b8;
     --accent: #38bdf8;
-    --accent-2: #22c55e;
   }
   html, body {
     background: radial-gradient(circle at top left, #172554 0%, var(--bg) 55%) !important;
     color: var(--text) !important;
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif !important;
-  }
-  .card, .panel, .box, section, main > div, table {
-    backdrop-filter: blur(10px);
-    border-color: var(--border) !important;
-    border-radius: 14px !important;
   }
   table {
     width: 100%;
@@ -39,12 +32,11 @@ CUSTOM_STYLE = """
     border-spacing: 0;
     overflow: hidden;
     background: var(--panel) !important;
+    border-radius: 14px !important;
   }
   th {
     background: rgba(30, 41, 59, 0.9) !important;
     color: #f8fafc !important;
-    font-weight: 600;
-    text-transform: uppercase;
     font-size: 0.75rem;
     letter-spacing: 0.06em;
   }
@@ -52,26 +44,9 @@ CUSTOM_STYLE = """
     padding: 12px 14px !important;
     border-bottom: 1px solid var(--border) !important;
   }
-  tr:hover td {
-    background: rgba(56, 189, 248, 0.08) !important;
-  }
   button, .btn, [role="button"] {
     border-radius: 10px !important;
-    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease !important;
   }
-  button:hover, .btn:hover, [role="button"]:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 8px 24px rgba(56, 189, 248, 0.22);
-    filter: brightness(1.06);
-  }
-  input, select, textarea {
-    background: rgba(15, 23, 42, 0.85) !important;
-    color: var(--text) !important;
-    border: 1px solid var(--border) !important;
-    border-radius: 10px !important;
-  }
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
 </style>
 """
 
