@@ -31,7 +31,10 @@ if not writable(os.getenv("DASHBOARD_DB") or "dashboard.db"):
 
 from fastapi.responses import HTMLResponse, JSONResponse
 
+from backend.app import historique
 from backend.app.main import app
+
+historique.register(app)
 
 
 @app.exception_handler(Exception)
@@ -41,7 +44,8 @@ async def erreur(request, exc):
 
 def accueil():
     html = (ROOT / "frontend" / "dist" / "index.html").read_text(encoding="utf-8")
-    return HTMLResponse(html.replace("</body>", '<script src="/carte.js"></script>\n</body>'))
+    scripts = '<script src="/carte.js"></script>\n<script src="/historique.js"></script>\n'
+    return HTMLResponse(html.replace("</body>", scripts + "</body>"))
 
 
 # La page d'accueil doit passer avant les fichiers statiques montés sur "/".
