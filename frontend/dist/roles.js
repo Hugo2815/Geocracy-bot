@@ -1,5 +1,5 @@
-// Vue joueur : uniquement la carte et les territoires (le serveur bloque le reste).
-const PLAYER_PAGES = ['Carte', 'Territoires'];
+// Vue joueur : carte, villes et territoires (le serveur bloque le reste).
+const PLAYER_PAGES = ['Carte', 'Villes', 'Territoires'];
 
 function applyRole() {
   if (role === 'admin' || !token) return;

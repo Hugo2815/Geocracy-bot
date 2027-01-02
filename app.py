@@ -45,7 +45,7 @@ async def erreur(request, exc):
 
 def accueil():
     html = (ROOT / "frontend" / "dist" / "index.html").read_text(encoding="utf-8")
-    names = ("carte", "historique", "roles")
+    names = ("carte", "historique", "villes", "roles")
     scripts = "".join(f'<script src="/{name}.js"></script>\n' for name in names)
     return HTMLResponse(html.replace("</body>", scripts + "</body>"))
 
