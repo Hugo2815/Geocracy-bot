@@ -1,5 +1,5 @@
-// Vue joueur : carte, villes et territoires (le serveur bloque le reste).
-const PLAYER_PAGES = ['Carte', 'Villes', 'Territoires'];
+// Vue joueur : carte, villes, territoires et troupes alliées (le serveur bloque le reste).
+const PLAYER_PAGES = ['Carte', 'Villes', 'Territoires', 'Troupes'];
 
 function applyRole() {
   if (role === 'admin' || !token) return;

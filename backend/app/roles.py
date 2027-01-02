@@ -5,7 +5,8 @@ from fastapi.responses import JSONResponse
 from .core import read_token
 
 # Seules ces routes sont ouvertes à un joueur. Tout le reste de /api lui est refusé.
-OUVERTES = {"/api/health", "/api/login", "/api/territoires"}
+# /api/troupes filtre elle-même : un joueur ne reçoit jamais les troupes ennemies.
+OUVERTES = {"/api/health", "/api/login", "/api/territoires", "/api/troupes"}
 
 
 def register(app):

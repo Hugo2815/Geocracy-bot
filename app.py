@@ -31,10 +31,11 @@ if not writable(os.getenv("DASHBOARD_DB") or "dashboard.db"):
 
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from backend.app import historique, roles
+from backend.app import historique, roles, troupes
 from backend.app.main import app
 
 historique.register(app)
+troupes.register(app)
 roles.register(app)
 
 
@@ -45,7 +46,7 @@ async def erreur(request, exc):
 
 def accueil():
     html = (ROOT / "frontend" / "dist" / "index.html").read_text(encoding="utf-8")
-    names = ("carte", "historique", "villes", "roles")
+    names = ("carte", "historique", "villes", "troupes", "roles")
     scripts = "".join(f'<script src="/{name}.js"></script>\n' for name in names)
     return HTMLResponse(html.replace("</body>", scripts + "</body>"))
 
